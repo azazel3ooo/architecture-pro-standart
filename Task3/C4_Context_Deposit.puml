@@ -1,0 +1,31 @@
+@startuml C4_Context_Deposit
+!include <C4/C4_Context>
+
+title C4 Context Diagram — Онлайн-открытие депозитов (MVP)
+
+Person(new_client, "Новый клиент", "Хочет открыть депозит, оставляет заявку на сайте")
+Person(exist_client, "Существующий клиент", "Открывает депозит в интернет-банке")
+Person(bo_manager, "Менеджер бэк-офиса депозитов", "Обрабатывает заявки на депозиты")
+Person(cc_operator, "Оператор колл-центра", "Перезванивает новым клиентам")
+
+System(website, "Сайт банка", "Отображает депозиты и принимает заявки от новых клиентов")
+System(ibank, "Интернет-банк", "Онлайн-открытие депозитов для существующих клиентов")
+System(deposit_platform, "Депозитная платформа", "Deposit Service, Rate Service, Notification Service, API Gateway [Новая система — микросервисы]")
+System_Ext(abs, "АБС", "Core-banking: клиенты, счета, депозиты [Существующая система]")
+System_Ext(callcenter, "Система колл-центра", "Управление обращениями [Существующая система]")
+System_Ext(sms_gw, "SMS-шлюз", "Отправка SMS через оператора связи [Внешняя система]")
+System_Ext(kafka, "Apache Kafka", "Асинхронный обмен между сервисами и АБС [Брокер сообщений]")
+
+Rel(new_client, website, "Просматривает депозиты, подаёт заявку", "HTTPS")
+Rel(exist_client, ibank, "Открывает депозит онлайн", "HTTPS")
+Rel(bo_manager, abs, "Обрабатывает заявки в АБС")
+Rel(cc_operator, callcenter, "Работает с заявками")
+
+Rel(website, deposit_platform, "Получает ставки", "REST API")
+Rel(ibank, deposit_platform, "Запросы на депозиты", "REST API")
+Rel(deposit_platform, kafka, "Публикация/подписка на события", "Kafka")
+Rel(kafka, abs, "Синхронизация данных", "Kafka")
+Rel(deposit_platform, sms_gw, "Отправка SMS", "API")
+Rel(website, callcenter, "Передача заявки на обратный звонок", "API")
+
+@enduml

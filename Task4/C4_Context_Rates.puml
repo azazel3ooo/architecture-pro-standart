@@ -1,0 +1,28 @@
+@startuml C4_Context_Rates
+!include <C4/C4_Context>
+
+title C4 Context Diagram — Передача ставок в колл-центры
+
+Person(bo_dep, "Менеджер бэк-офиса депозитов", "Обновляет ставки")
+Person(cc_operator, "Оператор колл-центра", "Консультирует клиентов по ставкам")
+Person(partner_op, "Оператор партнёрского КЦ", "Получает ставки через файл")
+
+System(deposit_platform, "Депозитная платформа", "Rate Service — управление ставками")
+System(kafka, "Apache Kafka", "Топик: rates.updated [Брокер сообщений]")
+System(cc_adapter, "CC Rate Adapter", "Передаёт ставки в систему КЦ [Новый микросервис]")
+System(file_exporter, "Partner File Exporter", "Формирует и отправляет файл на SFTP [Новый микросервис]")
+System(cc_system, "Система колл-центра", "Отображает ставки операторам [Существующая система]")
+System_Ext(partner_system, "Система партнёрского КЦ", "Получает файл по SFTP [Внешняя система]")
+System_Ext(sftp, "SFTP Server", "[Инфраструктура банка]")
+
+Rel(bo_dep, deposit_platform, "Обновляет ставки")
+Rel(deposit_platform, kafka, "rates.updated", "Kafka")
+Rel(kafka, cc_adapter, "", "Kafka")
+Rel(kafka, file_exporter, "", "Kafka")
+Rel(cc_adapter, cc_system, "", "REST API")
+Rel(file_exporter, sftp, "Upload CSV", "SFTP")
+Rel_L(partner_system, sftp, "Download", "SFTP")
+Rel(cc_operator, cc_system, "Просматривает ставки")
+Rel(partner_op, partner_system, "Работает с системой")
+
+@enduml
