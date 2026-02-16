@@ -1,0 +1,46 @@
+@startuml C4_Component_Rates
+!include <C4/C4_Component>
+
+title C4 Component Diagram — Передача ставок в колл-центры
+
+Container_Boundary(rs_boundary, "Rate Service [Микросервис]") {
+    Component(rate_api, "Rate API Controller", "REST", "CRUD операции со ставками")
+    Component(rate_publisher, "Rate Event Publisher", "Kafka Producer", "Публикует rates.updated при изменении ставок")
+    Component(rate_repo, "Rate Repository", "JPA", "Доступ к данным ставок")
+    ComponentDb(rate_db, "PostgreSQL", "Database", "Ставки")
+}
+
+System_Ext(kafka, "Apache Kafka", "Topic: rates.updated")
+
+Container_Boundary(cca_boundary, "Call Center Rate Adapter [Новый микросервис]") {
+    Component(cca_consumer, "Kafka Consumer", "Component", "Подписка на rates.updated")
+    Component(cca_client, "CC API Client", "HTTP", "Обновляет ставки в системе КЦ")
+}
+
+Container_Boundary(pfe_boundary, "Partner File Exporter [Новый микросервис]") {
+    Component(pfe_consumer, "Kafka Consumer", "Component", "Подписка на rates.updated")
+    Component(pfe_generator, "File Generator", "Component", "Формирует CSV/XLSX")
+    Component(pfe_sftp, "SFTP Client", "Component", "Загрузка на SFTP")
+}
+
+System_Ext(cc_system, "Система колл-центра", "REST API для приёма ставок [Java Spring Boot]")
+System_Ext(sftp_server, "SFTP Server", "[Инфраструктура]")
+System_Ext(partner_cc, "Система партнёрского КЦ", "Скачивает файл по SFTP [Внешняя]")
+
+Rel(rate_api, rate_publisher, "")
+Rel(rate_api, rate_repo, "")
+Rel(rate_repo, rate_db, "")
+
+Rel(rate_publisher, kafka, "Publish", "Kafka")
+Rel(kafka, cca_consumer, "Subscribe", "Kafka")
+Rel(kafka, pfe_consumer, "Subscribe", "Kafka")
+
+Rel(cca_consumer, cca_client, "")
+Rel(cca_client, cc_system, "", "REST API")
+
+Rel(pfe_consumer, pfe_generator, "")
+Rel(pfe_generator, pfe_sftp, "")
+Rel(pfe_sftp, sftp_server, "Upload", "SFTP")
+Rel_L(partner_cc, sftp_server, "Download", "SFTP")
+
+@enduml

@@ -1,0 +1,65 @@
+@startuml C4_Container_Deposit
+!include <C4/C4_Container>
+
+title C4 Container Diagram — Онлайн-открытие депозитов (MVP)
+
+Person(new_client, "Новый клиент")
+Person(exist_client, "Существующий клиент")
+Person(bo_manager, "Менеджер бэк-офиса")
+
+Container(website, "Сайт банка", "PHP, React.js", "Витрина депозитов для новых клиентов")
+
+System_Boundary(ib_boundary, "Интернет-банк [ASP.NET MVC 4.5]") {
+    Container(ib_web, "Web UI", "ASP.NET MVC", "Пользовательский интерфейс ИБ")
+    Container(ib_deposit_module, "Deposit Module", "ASP.NET", "Новый модуль для депозитов")
+    ContainerDb(ib_db, "MS SQL", "Database", "БД интернет-банка")
+}
+
+System_Boundary(dp_boundary, "Депозитная платформа [Новые микросервисы]") {
+    Container(api_gw, "API Gateway", "Java/Spring", "Маршрутизация, аутентификация, rate limiting")
+    Container(rate_svc, "Rate Service", "Java/Spring", "Управление ставками, персонализация")
+    Container(deposit_svc, "Deposit Service", "Java/Spring", "Бизнес-логика депозитных операций")
+    Container(notif_svc, "Notification Service", "Java/Spring", "SMS-уведомления")
+    ContainerDb(redis, "Redis Cache", "In-Memory DB", "Кэш ставок и справочников")
+    ContainerDb(deposit_db, "PostgreSQL", "Database", "Заявки, ставки")
+}
+
+System_Boundary(abs_boundary, "АБС [Delphi/Oracle]") {
+    Container(abs_desktop, "АБС Desktop Client", "Delphi", "Рабочее место менеджера")
+    ContainerDb(abs_db, "Oracle DB", "Database", "Core-banking: клиенты, счета, депозиты")
+    Container(abs_kafka_adapter, "Kafka Adapter", "Java", "CDC + публикация событий в Kafka")
+}
+
+Container(kafka, "Apache Kafka", "Message Broker", "Асинхронный обмен данными")
+System_Ext(sms_gw, "SMS-шлюз", "Внешняя система")
+System_Ext(callcenter, "Система колл-центра", "Существующая система")
+
+Rel(new_client, website, "HTTPS")
+Rel(exist_client, ib_web, "HTTPS")
+Rel(bo_manager, abs_desktop, "")
+
+Rel(website, callcenter, "Заявка на обратный звонок", "API")
+Rel(website, api_gw, "Получение ставок", "REST")
+
+Rel(ib_web, ib_deposit_module, "")
+Rel(ib_web, ib_db, "")
+Rel(ib_deposit_module, api_gw, "Депозитные операции", "REST")
+
+Rel(api_gw, rate_svc, "", "REST")
+Rel(api_gw, deposit_svc, "", "REST")
+Rel(api_gw, notif_svc, "", "REST")
+
+Rel(rate_svc, redis, "")
+Rel(rate_svc, deposit_db, "")
+Rel(deposit_svc, deposit_db, "")
+
+Rel(notif_svc, sms_gw, "Отправка SMS", "API")
+
+Rel(deposit_svc, kafka, "Заявки на депозиты", "Kafka")
+Rel(rate_svc, kafka, "Подписка на обновление ставок", "Kafka")
+Rel(kafka, abs_kafka_adapter, "События", "Kafka")
+
+Rel(abs_desktop, abs_db, "", "PL-SQL")
+Rel(abs_kafka_adapter, abs_db, "", "CDC / DB polling")
+
+@enduml

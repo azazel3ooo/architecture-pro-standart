@@ -1,0 +1,38 @@
+@startuml C4_Context_Credit
+!include <C4/C4_Context>
+
+title C4 Context Diagram — Онлайн-кредитная заявка
+
+Person(new_client, "Новый клиент", "Подаёт кредитную заявку через сайт")
+Person(exist_client, "Существующий клиент", "Подаёт заявку через ИБ, видит предодобренные предложения")
+Person(branch_mgr, "Менеджер филиала", "Продолжает работу с онлайн-заявкой")
+Person(credit_mgr, "Менеджер бэк-офиса кредитов", "Обрабатывает заявки в конвейере")
+
+System(website, "Сайт банка", "Кредитные предложения, подача заявки, мгновенный скоринг")
+System(ibank, "Интернет-банк", "Кредитные заявки, предодобренные предложения")
+System(credit_platform, "Кредитная платформа", "Credit Application Service, Pre-Approval Service, Scoring Gateway [Новая система — микросервисы]")
+System_Ext(abs, "АБС", "Core-banking, данные клиентов [Существующая система]")
+System_Ext(credit_conv, "Кредитный конвейер", "Camunda BPM, обработка заявок [Существующая система]")
+System_Ext(scoring, "Система скоринга", "Python, Flask [Существующая система]")
+System_Ext(bki, "БКИ", "Кредитные истории [Внешняя система]")
+System_Ext(kafka, "Apache Kafka", "[Брокер сообщений]")
+System_Ext(sms, "SMS-шлюз", "[Внешняя система]")
+System_Ext(callcenter, "Система колл-центра", "[Существующая]")
+
+Rel(new_client, website, "Заявка + скоринг", "HTTPS")
+Rel(exist_client, ibank, "Заявка + предодобренные", "HTTPS")
+Rel(branch_mgr, abs, "Работа с заявками")
+Rel(credit_mgr, credit_conv, "Обработка заявок")
+
+Rel(website, credit_platform, "", "REST API")
+Rel(ibank, credit_platform, "", "REST API")
+Rel(credit_platform, scoring, "Запрос скоринга", "REST")
+Rel(scoring, bki, "Кредитная история", "REST")
+Rel(credit_platform, kafka, "Заявки", "Kafka")
+Rel(kafka, abs, "Синхронизация", "Kafka")
+Rel(abs, credit_conv, "Заявки", "1 раз/день")
+Rel(credit_platform, sms, "SMS-уведомления", "API")
+Rel(website, callcenter, "Заявка на обратный звонок", "API")
+Rel(scoring, abs, "Данные клиента для скоринга")
+
+@enduml

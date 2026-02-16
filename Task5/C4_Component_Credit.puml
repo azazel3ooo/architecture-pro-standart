@@ -1,0 +1,53 @@
+@startuml C4_Component_Credit
+!include <C4/C4_Component>
+
+title C4 Component Diagram — Онлайн-кредитная заявка
+
+Container(website, "Сайт банка", "Container", "")
+Container(ibank, "Интернет-банк", "Container", "")
+Container(api_gw, "API Gateway", "Существующий", "Маршрутизация, аутентификация")
+
+Container_Boundary(cp_boundary, "Кредитная платформа [Новые микросервисы]") {
+    Component(credit_api, "Credit API Controller", "REST", "Приём заявок, получение статусов")
+    Component(credit_orchestrator, "Application Orchestrator", "Saga", "Оркестрация процесса заявки (state machine)")
+    Component(scoring_gw, "Scoring Gateway", "Facade", "Маршрутизация скоринга, throttling, кэширование")
+    Component(preapproval_svc, "Pre-Approval Service", "Batch/Cron", "Ночной предрасчёт скоринга (22:00-06:00)")
+    Component(kafka_producer, "Kafka Producer", "Component", "Публикация заявок и событий статуса")
+    Component(kafka_consumer, "Kafka Consumer", "Component", "Подписка на статусы из АБС/конвейера")
+    Component(notif_client, "Notification Client", "Component", "Отправка SMS- уведомлений")
+    ComponentDb(credit_db, "PostgreSQL", "Database", "Заявки, статусы")
+    ComponentDb(redis, "Redis Cache", "In-Memory DB", "Кэш скоринга, предодобренные")
+}
+
+System_Ext(scoring_sys, "Система скоринга", "Python, Flask [Существующая]")
+System_Ext(bki, "БКИ", "[Внешняя]")
+System_Ext(notif_svc, "Notification Service", "[Существующий]")
+System_Ext(sms_gw, "SMS-шлюз", "")
+System_Ext(kafka, "Apache Kafka", "Topics: credit.applications, credit.status.updates")
+System_Ext(abs, "АБС", "Kafka Adapter [Существующая]")
+System_Ext(credit_conv, "Кредитный конвейер", "Camunda [Существующая]")
+
+Rel(website, api_gw, "", "HTTPS")
+Rel(ibank, api_gw, "", "HTTPS")
+Rel(api_gw, credit_api, "", "REST")
+
+Rel(credit_api, credit_orchestrator, "")
+Rel(credit_orchestrator, scoring_gw, "Запрос скоринга")
+Rel(scoring_gw, scoring_sys, "", "REST API")
+Rel(scoring_sys, bki, "", "REST")
+Rel(scoring_gw, redis, "Кэш результатов")
+Rel(preapproval_svc, scoring_gw, "Batch скоринг (ночь)")
+Rel(preapproval_svc, redis, "Сохранение предодобренных")
+Rel(credit_orchestrator, credit_db, "")
+Rel(credit_orchestrator, notif_client, "")
+Rel(notif_client, notif_svc, "", "REST")
+Rel(notif_svc, sms_gw, "", "API")
+
+Rel(credit_orchestrator, kafka_producer, "")
+Rel(kafka_producer, kafka, "Publish", "Kafka")
+Rel(kafka, kafka_consumer, "Subscribe (статусы)", "Kafka")
+Rel(kafka, abs, "Заявки → АБС", "Kafka")
+Rel(abs, credit_conv, "", "1 раз/день")
+Rel(kafka_consumer, credit_orchestrator, "")
+
+@enduml
